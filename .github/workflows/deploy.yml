@@ -1,0 +1,47 @@
+name: Deploy to S3 + CloudFront
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-site
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: eu-north-1
+  AWS_ROLE_ARN: arn:aws:iam::874285848382:role/noamyg-github-deploy
+  S3_BUCKET: noamyg-site-874285848382
+  CF_DISTRIBUTION_ID: E3G0L0QCPDXSNO
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Sync site to S3
+        run: |
+          # Same caching as GitHub Pages had (10 minutes); every deploy also clears CloudFront.
+          aws s3 sync . "s3://$S3_BUCKET" --delete \
+            --exclude ".git/*" --exclude ".github/*" --exclude "CNAME" --exclude ".nojekyll" \
+            --exclude "README*" --exclude "ops/*" \
+            --cache-control "public, max-age=600"
+          # Make sure the font has the right type (some tools guess it wrong).
+          aws s3 cp "s3://$S3_BUCKET/assets/fonts/" "s3://$S3_BUCKET/assets/fonts/" --recursive \
+            --exclude "*" --include "*.woff2" --content-type font/woff2 \
+            --cache-control "public, max-age=600" --metadata-directive REPLACE
+
+      - name: Clear CloudFront cache
+        run: |
+          aws cloudfront create-invalidation --distribution-id "$CF_DISTRIBUTION_ID" --paths "/*"
