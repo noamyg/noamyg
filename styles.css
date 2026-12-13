@@ -1,8 +1,8 @@
-/* 60-30-10: carbon ground (60), graphite bands (30), glass-mint accent (10). One type family: Mona Sans, width + weight as the hierarchy. */
+/* 60-30-10: carbon ground (60), graphite bands (30), glass-mint accent (10). One type family: Archivo, width + weight as the hierarchy. */
 @font-face {
-  font-family: "Mona Sans"; font-style: normal; font-display: swap;
-  font-weight: 200 900; font-stretch: 75% 125%;
-  src: url("/assets/fonts/mona-sans-wdth.woff2") format("woff2-variations"), url("/assets/fonts/mona-sans-wdth.woff2") format("woff2");
+  font-family: "Archivo"; font-style: normal; font-display: swap;
+  font-weight: 100 900; font-stretch: 62% 125%;
+  src: url("/assets/fonts/archivo-wdth.woff2") format("woff2-variations"), url("/assets/fonts/archivo-wdth.woff2") format("woff2");
 }
 :root {
   --bg: #0a0b0b;
@@ -15,9 +15,9 @@
   --line: rgb(233 238 236 / 0.12);
   --ink-soft: #c7cecb;
   --on-accent-soft: #1d2b26;
-  --display: "Mona Sans", "Helvetica Neue", Arial, sans-serif;
-  --body: "Mona Sans", "Helvetica Neue", Arial, sans-serif;
-  --mono: "Mona Sans", "Helvetica Neue", Arial, sans-serif;
+  --display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --body: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --mono: "Archivo", "Helvetica Neue", Arial, sans-serif;
   --carbon: #0a0b0b;
   --gutter: clamp(1.25rem, 5vw, 4rem);
   color-scheme: dark;
@@ -124,17 +124,14 @@ a { color: inherit; }
 .heroalt { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 44px; color: var(--muted); text-decoration: none; }
 .heroalt:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 0.3em; }
 
-/* marquee */
-.marquee { overflow: hidden; border-block: 1px solid var(--line); }
-.marquee__track { display: flex; width: max-content; animation: marquee 50s linear infinite; }
-.marquee__list { display: flex; align-items: center; gap: 2.75rem; margin: 0; padding: 1.35rem 1.375rem; list-style: none; }
+/* clients: a still row of names, aligned with the page's left edge */
+.marquee { border-block: 1px solid var(--line); padding-inline: max(var(--gutter), env(safe-area-inset-left, 0px)) max(var(--gutter), env(safe-area-inset-right, 0px)); }
+.marquee__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.75rem clamp(1.25rem, 2.2vw, 2.25rem); margin: 0; padding: 1.5rem 0; list-style: none; }
+@media (min-width: 1280px) { .marquee__list { display: flex; justify-content: space-between; } }
 .marquee__list li {
-  display: flex; align-items: center; gap: 2.75rem; white-space: nowrap;
-  font-family: var(--display); font-stretch: 125%; font-weight: 650; font-size: clamp(1rem, 1.5vw, 1.3rem);
+  white-space: nowrap; font-family: var(--display); font-stretch: 112%; font-weight: 600; font-size: clamp(0.9rem, 1.05vw, 1.05rem);
   letter-spacing: -0.005em; color: var(--ink-soft);
 }
-.marquee__list li::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
-@keyframes marquee { to { transform: translateX(-50%); } }
 
 /* now */
 .now { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 36vw); gap: clamp(2rem, 5vw, 5rem); }
@@ -292,8 +289,6 @@ a { color: inherit; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .marquee__track { flex-wrap: wrap; width: auto; animation: none; }
-  .marquee__list[aria-hidden="true"] { display: none; }
   #intro .chapter__title { animation: none; }
   .herolink .ico, .job__role, .cell--image img, .projlink i, .stage__video { transition: none; }
 }
@@ -386,7 +381,7 @@ a { color: inherit; }
 .pipe-anim .step:not(.is-on) img { opacity: 0.3; }
 .pipe-anim .step:not(.is-on) h3 { color: var(--muted); }
 .pipe-anim .step h3 { transition: color 0.45s ease; }
-.pipe-anim .step--gate::before { transform: rotate(45deg) scale(0.6); transition: transform 0.45s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.pipe-anim .step--gate::before { transform: rotate(45deg) scale(0.6); transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
 .pipe-anim .step--gate.is-on::before { transform: rotate(45deg) scale(1.25); }
 .step--gate { background: var(--accent); color: var(--carbon); padding-right: 1.1rem; }
 .step--gate h3 { color: var(--carbon); }
@@ -444,3 +439,6 @@ a { color: inherit; }
   .mailbtn, .askbtn, .askpill, .navcta, .copy, .askgate__go, .askgate__no, .step--gate, .cell { border: 1px solid CanvasText; }
   .stage__shade { display: none; }
 }
+
+/* No lonely last word on short paragraphs and list items. */
+p, li, dd, figcaption { text-wrap: pretty; }
