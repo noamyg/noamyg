@@ -118,7 +118,6 @@ Resources:
     UpdateReplacePolicy: Retain
     Properties:
       RoleName: noamyg-github-deploy
-      Description: Lets only the master branch of noamyg/noamyg publish the site.
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
