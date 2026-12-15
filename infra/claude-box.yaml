@@ -143,6 +143,9 @@ Resources:
           STATE=/var/lib/claude-box/last-active
           now=$(date +%s)
           if [ "$1" = "boot" ] || [ ! -f "$STATE" ]; then echo "$now" > "$STATE"; exit 0; fi
+          # Short commands can finish between checks: count the agent's newest command/session folder as activity.
+          act=$(find /var/lib/amazon/ssm/*/document/orchestration /var/lib/amazon/ssm/*/session/orchestration -maxdepth 2 -printf '%T@\n' 2>/dev/null | sort -n | tail -1 | cut -d. -f1)
+          [ -n "$act" ] && [ "$act" -gt "$(cat "$STATE")" ] && echo "$act" > "$STATE"
           busy=0
           pgrep -f 'ssm-session-worker|ssm-document-worker' >/dev/null && busy=1
           ka=/var/lib/claude-box/keepalive
