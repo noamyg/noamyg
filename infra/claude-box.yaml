@@ -1,0 +1,254 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  claude-box: a small EC2 machine Claude uses when Noam's own devices are off.
+  No inbound ports and no SSH key: the only way in is AWS Systems Manager, used
+  through the claude-box-operator access key. The machine powers itself off after
+  5 minutes without activity. Deploy in eu-north-1, account 874285848382.
+
+Parameters:
+  InstanceType:
+    Type: String
+    Default: t3.micro
+  AmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+  IdleSeconds:
+    Type: Number
+    Default: 300
+  DiskGb:
+    Type: Number
+    Default: 20
+
+Resources:
+  # ---------- network: one public subnet, nothing allowed in ----------
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.80.0.0/16
+      EnableDnsHostnames: true
+      EnableDnsSupport: true
+      Tags: [{ Key: Name, Value: claude-box }]
+  Igw:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags: [{ Key: Name, Value: claude-box }]
+  IgwAttach:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties: { VpcId: !Ref Vpc, InternetGatewayId: !Ref Igw }
+  Subnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.80.0.0/24
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      MapPublicIpOnLaunch: true
+      Tags: [{ Key: Name, Value: claude-box }]
+  RouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags: [{ Key: Name, Value: claude-box }]
+  DefaultRoute:
+    Type: AWS::EC2::Route
+    DependsOn: IgwAttach
+    Properties:
+      RouteTableId: !Ref RouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref Igw
+  SubnetRoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: { SubnetId: !Ref Subnet, RouteTableId: !Ref RouteTable }
+  NoInbound:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: claude-box - no inbound at all; outbound only
+      VpcId: !Ref Vpc
+      SecurityGroupEgress:
+        - { IpProtocol: "-1", CidrIp: 0.0.0.0/0, Description: outbound only }
+      Tags: [{ Key: Name, Value: claude-box }]
+
+  # ---------- file exchange (command output, uploads), auto-cleaned ----------
+  IoBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub claude-box-io-${AWS::AccountId}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules: [{ ObjectOwnership: BucketOwnerEnforced }]
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      LifecycleConfiguration:
+        Rules:
+          - { Id: expire-7d, Status: Enabled, ExpirationInDays: 7 }
+
+  # ---------- the machine's own identity: Systems Manager + the io bucket, nothing else ----------
+  BoxRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: claude-box-instance
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ec2.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+      Policies:
+        - PolicyName: io-bucket
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt IoBucket.Arn
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
+                Resource: !Sub ${IoBucket.Arn}/*
+  BoxProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      InstanceProfileName: claude-box-instance
+      Roles: [!Ref BoxRole]
+
+  Box:
+    Type: AWS::EC2::Instance
+    Properties:
+      InstanceType: !Ref InstanceType
+      ImageId: !Ref AmiId
+      SubnetId: !Ref Subnet
+      SecurityGroupIds: [!Ref NoInbound]
+      IamInstanceProfile: !Ref BoxProfile
+      InstanceInitiatedShutdownBehavior: stop   # powering off from inside = stopped, not deleted
+      CreditSpecification: { CPUCredits: standard }  # no surprise "unlimited" CPU charges
+      MetadataOptions: { HttpTokens: required, HttpEndpoint: enabled }
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs: { VolumeSize: !Ref DiskGb, VolumeType: gp3, Encrypted: true, DeleteOnTermination: true }
+      Tags: [{ Key: Name, Value: claude-box }]
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -euo pipefail
+          mkdir -p /var/lib/claude-box
+          cat > /usr/local/bin/claude-box-idle <<'EOF'
+          #!/bin/bash
+          # Power off after ${IdleSeconds}s with no Systems Manager session/command and no keepalive.
+          # Long jobs: run `touch /var/lib/claude-box/keepalive` at least every few minutes.
+          STATE=/var/lib/claude-box/last-active
+          now=$(date +%s)
+          if [ "$1" = "boot" ] || [ ! -f "$STATE" ]; then echo "$now" > "$STATE"; exit 0; fi
+          busy=0
+          pgrep -f 'ssm-session-worker|ssm-document-worker' >/dev/null && busy=1
+          ka=/var/lib/claude-box/keepalive
+          [ -f "$ka" ] && [ $(( now - $(stat -c %Y "$ka") )) -lt ${IdleSeconds} ] && busy=1
+          if [ "$busy" = 1 ]; then echo "$now" > "$STATE"; exit 0; fi
+          if [ $(( now - $(cat "$STATE") )) -ge ${IdleSeconds} ]; then
+            logger -t claude-box "idle for ${IdleSeconds}s - powering off"
+            systemctl poweroff
+          fi
+          EOF
+          chmod 755 /usr/local/bin/claude-box-idle
+          cat > /etc/systemd/system/claude-box-boot.service <<'EOF'
+          [Unit]
+          Description=claude-box: reset idle clock at boot
+          [Service]
+          Type=oneshot
+          ExecStart=/usr/local/bin/claude-box-idle boot
+          [Install]
+          WantedBy=multi-user.target
+          EOF
+          cat > /etc/systemd/system/claude-box-idle.service <<'EOF'
+          [Unit]
+          Description=claude-box: power off when idle
+          [Service]
+          Type=oneshot
+          ExecStart=/usr/local/bin/claude-box-idle
+          EOF
+          cat > /etc/systemd/system/claude-box-idle.timer <<'EOF'
+          [Unit]
+          Description=claude-box: idle check every minute
+          [Timer]
+          OnBootSec=60
+          OnUnitActiveSec=60
+          AccuracySec=5
+          [Install]
+          WantedBy=timers.target
+          EOF
+          systemctl daemon-reload
+          /usr/local/bin/claude-box-idle boot
+          systemctl enable claude-box-boot.service
+          systemctl enable --now claude-box-idle.timer
+          dnf install -y git jq tmux nodejs npm python3-pip || true
+
+  # Safety net if the on-machine timer ever fails: stop after 30 min of near-zero CPU.
+  IdleAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: claude-box-idle-backstop
+      Namespace: AWS/EC2
+      MetricName: CPUUtilization
+      Dimensions: [{ Name: InstanceId, Value: !Ref Box }]
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 6
+      Threshold: 2
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Sub "arn:aws:automate:${AWS::Region}:ec2:stop"]
+
+  # ---------- Claude's key holder: start/stop/run commands on this one machine ----------
+  Operator:
+    Type: AWS::IAM::User
+    Properties:
+      UserName: claude-box-operator
+      Policies:
+        - PolicyName: operate-claude-box
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: PowerThisMachineOnly
+                Effect: Allow
+                Action: [ec2:StartInstances, ec2:StopInstances, ec2:RebootInstances]
+                Resource: !Sub arn:aws:ec2:${AWS::Region}:${AWS::AccountId}:instance/${Box}
+              - Sid: SeeState
+                Effect: Allow
+                Action: [ec2:DescribeInstances, ec2:DescribeInstanceStatus, ssm:DescribeInstanceInformation,
+                         ssm:GetCommandInvocation, ssm:ListCommands, ssm:ListCommandInvocations, ssm:CancelCommand]
+                Resource: "*"
+              - Sid: RunCommandsOnThisMachineOnly
+                Effect: Allow
+                Action: ssm:SendCommand
+                Resource:
+                  - !Sub arn:aws:ec2:${AWS::Region}:${AWS::AccountId}:instance/${Box}
+                  - !Sub arn:aws:ssm:${AWS::Region}::document/AWS-RunShellScript
+              - Sid: ShellOnThisMachineOnly
+                Effect: Allow
+                Action: ssm:StartSession
+                Resource:
+                  - !Sub arn:aws:ec2:${AWS::Region}:${AWS::AccountId}:instance/${Box}
+                  - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:document/SSM-SessionManagerRunShell
+              - Sid: OwnSessionsOnly
+                Effect: Allow
+                Action: [ssm:TerminateSession, ssm:ResumeSession]
+                Resource: "arn:aws:ssm:*:*:session/${aws:username}-*"
+              - Sid: FileExchange
+                Effect: Allow
+                Action: [s3:ListBucket]
+                Resource: !GetAtt IoBucket.Arn
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
+                Resource: !Sub ${IoBucket.Arn}/*
+
+Outputs:
+  InstanceId:
+    Value: !Ref Box
+  IoBucket:
+    Value: !Ref IoBucket
+  OperatorUser:
+    Value: !Ref Operator
