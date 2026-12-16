@@ -267,15 +267,19 @@
   update();
 })();
 
-/* Job songs: a link like /s/<slug> opens the site with a small player on top.
-   Metadata comes from the page (built by tools/build_song_pages.py) or /songs/<slug>.json.
+/* Job songs: a link like /s/<slug> opens the site with a small player on top. After Play it
+   shrinks into a bar (bottom-left) so the visitor can browse while it plays.
+   Metadata comes from the page (built by tools/songlib.py) or /songs/<slug>.json.
    Each open and each Play is logged by requesting /e/p.gif (CloudFront access logs). */
 (() => {
   const m = location.pathname.match(/^\/s\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/);
   const dlg = document.getElementById("songgate");
-  if (!m || !dlg) return;
+  const bar = document.getElementById("songbar");
+  const audio = document.getElementById("songaudio");
+  if (!m || !dlg || !bar || !audio) return;
   const slug = m[1];
   const mp3 = `/songs/${slug}.mp3`;
+  const reduce = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const ping = (e) => {
     const u = `/e/p.gif?e=${e}&s=${slug}&r=${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     try { fetch(u, { cache: "no-store", keepalive: true, credentials: "omit" }).catch(() => { new Image().src = u; }); }
@@ -288,7 +292,6 @@
   const load = () => {
     const meta = embedded();
     if (meta) return Promise.resolve(meta);
-    // Not a built song page (e.g. a song newer than the page): look the song up directly.
     return fetch(`/songs/${slug}.json`, { cache: "no-cache" })
       .then((r) => (r.ok ? r.json() : null))
       .catch(() => null)
@@ -299,69 +302,117 @@
     const s = Math.floor(t);
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   };
+
   load().then((meta) => {
     if (!meta) return; // unknown song: just the normal site
     const lang = typeof meta.lang === "string" ? meta.lang : "en";
     const dir = meta.dir === "rtl" || meta.dir === "ltr" ? meta.dir : (/^(he|iw|ar|fa|ur|yi)\b/i.test(lang) ? "rtl" : "ltr");
     const title = (typeof meta.title === "string" && meta.title.trim()) || "A song for you";
-    const h = dlg.querySelector(".songgate__title");
-    h.textContent = title; h.lang = lang;
-    dlg.dir = dir;
-    const audio = dlg.querySelector("audio");
-    const play = dlg.querySelector(".songgate__play");
-    const bar = dlg.querySelector(".songgate__bar");
-    const fill = bar.querySelector("span");
-    const cur = dlg.querySelector("[data-cur]");
-    const dur = dlg.querySelector("[data-dur]");
+    [dlg.querySelector(".songgate__title"), bar.querySelector(".songbar__title")].forEach((h) => { h.textContent = title; h.lang = lang; });
+    dlg.dir = dir; bar.dir = dir;
     audio.src = mp3;
+
+    const views = [dlg, bar].map((root) => ({
+      root,
+      play: root.querySelector(".songgate__play, .songbar__play"),
+      seek: root.querySelector(".songgate__bar, .songbar__bar"),
+      cur: root.querySelector("[data-cur]"),
+      dur: root.querySelector("[data-dur]"),
+    }));
     const sync = () => {
       const p = audio.duration ? (audio.currentTime / audio.duration) * 100 : 0;
-      fill.style.width = `${p}%`;
-      bar.setAttribute("aria-valuenow", String(Math.round(p)));
-      cur.textContent = fmt(audio.currentTime) || "0:00";
-      dur.textContent = fmt(audio.duration);
+      views.forEach((v) => {
+        v.seek.firstElementChild.style.width = `${p}%`;
+        v.seek.setAttribute("aria-valuenow", String(Math.round(p)));
+        v.cur.textContent = fmt(audio.currentTime) || "0:00";
+        v.dur.textContent = fmt(audio.duration);
+      });
     };
+    const setPlaying = (on) => views.forEach((v) => {
+      v.root.classList.toggle("is-playing", on);
+      v.play.setAttribute("aria-label", on ? "Pause" : "Play");
+    });
     ["timeupdate", "loadedmetadata", "durationchange", "seeked"].forEach((ev) => audio.addEventListener(ev, sync));
-    audio.addEventListener("play", () => { dlg.classList.add("is-playing"); play.setAttribute("aria-label", "Pause"); });
-    audio.addEventListener("pause", () => { dlg.classList.remove("is-playing"); play.setAttribute("aria-label", "Play"); });
+    audio.addEventListener("play", () => setPlaying(true));
+    audio.addEventListener("pause", () => setPlaying(false));
     audio.addEventListener("ended", () => { audio.currentTime = 0; sync(); });
-    play.addEventListener("click", () => {
-      if (audio.paused) { ping("play"); const p = audio.play(); if (p && p.catch) p.catch(() => {}); }
-      else audio.pause();
-    });
-    const seekTo = (x) => {
-      const r = bar.getBoundingClientRect();
-      let f = (x - r.left) / r.width;
-      if (dir === "rtl" && getComputedStyle(bar).direction === "rtl") f = 1 - f;
-      f = Math.min(1, Math.max(0, f));
-      if (audio.duration) audio.currentTime = f * audio.duration;
-    };
-    bar.addEventListener("pointerdown", (e) => { if (!audio.duration) return; seekTo(e.clientX); });
-    bar.addEventListener("keydown", (e) => {
-      if (!audio.duration) return;
-      if (e.key === "ArrowRight") audio.currentTime = Math.min(audio.duration, audio.currentTime + 5);
-      else if (e.key === "ArrowLeft") audio.currentTime = Math.max(0, audio.currentTime - 5);
-    });
-    // After closing, the visitor is simply on the home page.
-    const cleanup = () => {
-      audio.pause();
-      dlg.classList.remove("is-fallback");
-      dlg.hidden = true;
+
+    const toHome = () => {
       try { history.replaceState(null, "", "/"); } catch (e) {}
       document.title = "Noam Gherson";
     };
-    const close = () => {
-      if (typeof dlg.close === "function" && dlg.open) dlg.close(); // fires "close" -> cleanup
-      else { dlg.removeAttribute("open"); cleanup(); }
+    const closeDialog = () => {
+      if (typeof dlg.close === "function" && dlg.open) dlg.close();
+      else dlg.removeAttribute("open");
+      dlg.classList.remove("is-fallback");
+      dlg.hidden = true;
     };
-    dlg.addEventListener("close", cleanup);
-    dlg.addEventListener("click", (e) => { if (e.target === dlg) close(); });
-    dlg.querySelector(".songgate__close").addEventListener("click", close);
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && dlg.classList.contains("is-fallback")) close(); });
+    let minimized = false;
+    // FLIP: the bar starts where the dialog box was and settles into place (transform + opacity only).
+    const minimize = () => {
+      if (minimized) return;
+      minimized = true;
+      const first = dlg.querySelector(".songgate__box").getBoundingClientRect();
+      closeDialog();
+      bar.hidden = false;
+      document.documentElement.classList.add("has-songbar");
+      document.documentElement.style.setProperty("--songbar-h", `${bar.offsetHeight}px`);
+      toHome();
+      bar.querySelector(".songbar__play").focus({ preventScroll: true });
+      if (!bar.animate) return;
+      if (reduce()) { bar.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: "ease-out" }); return; }
+      const last = bar.getBoundingClientRect();
+      const dx = first.left - last.left, dy = first.top - last.top;
+      const sx = first.width / last.width, sy = first.height / last.height;
+      bar.animate(
+        [{ transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})` }, { transform: "none" }],
+        { duration: 320, easing: "cubic-bezier(0.2, 0, 0, 1)" }
+      );
+      // Hide the stretched content during the move, then fade it in.
+      [...bar.children].forEach((c) => c.animate([{ opacity: 0 }, { opacity: 0, offset: 0.45 }, { opacity: 1 }], { duration: 320, easing: "ease-out" }));
+    };
+    const stop = () => {
+      audio.pause();
+      const done = () => { bar.hidden = true; document.documentElement.classList.remove("has-songbar"); };
+      if (bar.animate && !bar.hidden) {
+        const a = bar.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: reduce() ? "none" : "translateY(8px)" }], { duration: 160, easing: "ease-in" });
+        a.onfinish = done;
+      } else done();
+    };
+    const toggle = () => {
+      if (audio.paused) {
+        ping("play");
+        const p = audio.play();
+        if (p && p.then) p.then(minimize).catch(() => {}); else minimize();
+      } else audio.pause();
+    };
+    views.forEach((v) => {
+      v.play.addEventListener("click", toggle);
+      const seekTo = (x) => {
+        if (!audio.duration) return;
+        const r = v.seek.getBoundingClientRect();
+        let f = (x - r.left) / r.width;
+        if (getComputedStyle(v.seek).direction === "rtl") f = 1 - f;
+        audio.currentTime = Math.min(1, Math.max(0, f)) * audio.duration;
+      };
+      v.seek.addEventListener("pointerdown", (e) => seekTo(e.clientX));
+      v.seek.addEventListener("keydown", (e) => {
+        if (!audio.duration) return;
+        const fwd = (e.key === "ArrowRight") !== (dir === "rtl");
+        if (e.key === "ArrowRight" || e.key === "ArrowLeft") audio.currentTime = Math.min(audio.duration, Math.max(0, audio.currentTime + (fwd ? 5 : -5)));
+      });
+    });
+    // Closing before Play: just the normal site, no player.
+    dlg.addEventListener("close", () => { if (!minimized) { audio.pause(); dlg.hidden = true; toHome(); } });
+    dlg.addEventListener("click", (e) => { if (e.target === dlg) closeDialog(); });
+    dlg.querySelector(".songgate__close").addEventListener("click", () => { closeDialog(); if (!minimized) { audio.pause(); toHome(); } });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && dlg.classList.contains("is-fallback")) { closeDialog(); toHome(); } });
+    bar.querySelector(".songbar__close").addEventListener("click", stop);
+
     dlg.hidden = false;
     if (typeof dlg.showModal === "function") dlg.showModal();
     else { dlg.setAttribute("open", ""); dlg.classList.add("is-fallback"); }
-    play.focus({ preventScroll: true });
+    views[0].play.focus({ preventScroll: true });
     ping("open");
   });
 })();

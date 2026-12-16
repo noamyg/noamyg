@@ -454,8 +454,8 @@ p, li, dd, figcaption { text-wrap: pretty; }
 .songgate__play { flex: none; display: grid; place-items: center; width: 4.5rem; height: 4.5rem; padding: 0; border: 0; border-radius: 50%; background: var(--accent); color: var(--carbon); cursor: pointer; touch-action: manipulation; }
 .songgate__play:hover { background: #b3e2d1; }
 .songgate__icon { width: 2rem; height: 2rem; }
-.songgate__icon--pause, .songgate.is-playing .songgate__icon--play { display: none; }
-.songgate.is-playing .songgate__icon--pause { display: block; }
+.songgate__icon--pause, .is-playing .songgate__icon--play { display: none; }
+.is-playing .songgate__icon--pause { display: block; }
 .songgate__track { flex: 1; min-width: 0; }
 .songgate__bar { position: relative; height: 6px; background: var(--line); cursor: pointer; touch-action: none; }
 .songgate__bar::before { content: ""; position: absolute; inset: -12px 0; }
@@ -464,3 +464,27 @@ p, li, dd, figcaption { text-wrap: pretty; }
 .songgate__time span { direction: ltr; unicode-bidi: isolate; }
 .songgate__close { margin-top: 1.75rem; min-height: 44px; padding: 0 1.25rem; border: 1px solid var(--line); background: transparent; color: var(--ink-soft); font: 600 0.98rem/1 var(--body); cursor: pointer; }
 .songgate__close:hover { color: var(--ink); border-color: var(--ink-soft); }
+
+/* After Play the dialog shrinks into this bar so the visitor can browse while it plays. */
+.songbar {
+  position: fixed; z-index: 45; left: max(20px, env(safe-area-inset-left, 0px)); bottom: max(20px, env(safe-area-inset-bottom, 0px));
+  width: min(24rem, calc(100vw - 40px)); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.85rem;
+  padding: 0.7rem 0.6rem 0.85rem 0.7rem; border: 1px solid var(--line); background: var(--bg-2); color: var(--ink);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.5); transform-origin: top left; will-change: transform;
+}
+.songbar[hidden] { display: none; }
+.songbar__play { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: 50%; background: var(--accent); color: var(--carbon); cursor: pointer; touch-action: manipulation; }
+.songbar__play:hover { background: #b3e2d1; }
+.songbar__play .songgate__icon { width: 1.35rem; height: 1.35rem; }
+.songbar__text { min-width: 0; }
+.songbar__title { margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; font-size: 0.95rem; line-height: 1.3; }
+.songbar__time { margin: 0.15rem 0 0; color: var(--ink-soft); font-size: 0.82rem; font-variant-numeric: tabular-nums; direction: ltr; text-align: left; }
+.songbar[dir="rtl"] .songbar__time { text-align: right; }
+.songbar__close { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: var(--ink-soft); cursor: pointer; }
+.songbar__close:hover { color: var(--ink); }
+.songbar__close svg { width: 1.15rem; height: 1.15rem; }
+.songbar__bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--line); cursor: pointer; touch-action: none; }
+.songbar__bar::before { content: ""; position: absolute; inset: -10px 0 0; }
+.songbar__bar span { display: block; height: 100%; width: 0; background: var(--accent); }
+/* Small screens: lift "Ask my AI" above the bar instead of covering it. */
+@media (max-width: 719px) { .has-songbar .askpill { bottom: calc(max(20px, env(safe-area-inset-bottom, 0px)) + var(--songbar-h, 4.5rem) + 12px); } }
