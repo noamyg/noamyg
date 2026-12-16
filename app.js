@@ -310,6 +310,8 @@
     const title = (typeof meta.title === "string" && meta.title.trim()) || "A song for you";
     [dlg.querySelector(".songgate__title"), bar.querySelector(".songbar__title")].forEach((h) => { h.textContent = title; h.lang = lang; });
     dlg.dir = dir; bar.dir = dir;
+    bar.querySelector(".songbar__open").setAttribute("aria-label", `Open the player: ${title}`);
+    audio.preload = "metadata"; // show the song's length before Play
     audio.src = mp3;
 
     const views = [dlg, bar].map((root) => ({
@@ -347,12 +349,23 @@
       dlg.classList.remove("is-fallback");
       dlg.hidden = true;
     };
-    let minimized = false;
-    // FLIP: the bar starts where the dialog box was and settles into place (transform + opacity only).
-    const minimize = () => {
-      if (minimized) return;
+    let minimized = false; // true once the song has been started (the bar exists from then on)
+    const box = dlg.querySelector(".songgate__box");
+    const flip = (el, first, last, ms) => {
+      el.style.transformOrigin = "top left";
+      const a = el.animate(
+        [{ transform: `translate(${first.left - last.left}px, ${first.top - last.top}px) scale(${first.width / last.width}, ${first.height / last.height})` }, { transform: "none" }],
+        { duration: ms, easing: "cubic-bezier(0.2, 0, 0, 1)" }
+      );
+      a.onfinish = a.oncancel = () => { el.style.transformOrigin = ""; };
+      // Hide the stretched content during the move, then fade it in.
+      [...el.children].forEach((c) => c.animate([{ opacity: 0 }, { opacity: 0, offset: 0.45 }, { opacity: 1 }], { duration: ms, easing: "ease-out" }));
+    };
+    // Dialog -> bar. FLIP: the bar starts where the dialog was and settles into place (transform + opacity only).
+    const collapse = () => {
+      if (!bar.hidden) return;
       minimized = true;
-      const first = dlg.querySelector(".songgate__box").getBoundingClientRect();
+      const first = box.getBoundingClientRect();
       closeDialog();
       bar.hidden = false;
       document.documentElement.classList.add("has-songbar");
@@ -361,15 +374,28 @@
       bar.querySelector(".songbar__play").focus({ preventScroll: true });
       if (!bar.animate) return;
       if (reduce()) { bar.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: "ease-out" }); return; }
-      const last = bar.getBoundingClientRect();
-      const dx = first.left - last.left, dy = first.top - last.top;
-      const sx = first.width / last.width, sy = first.height / last.height;
-      bar.animate(
-        [{ transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})` }, { transform: "none" }],
-        { duration: 320, easing: "cubic-bezier(0.2, 0, 0, 1)" }
-      );
-      // Hide the stretched content during the move, then fade it in.
-      [...bar.children].forEach((c) => c.animate([{ opacity: 0 }, { opacity: 0, offset: 0.45 }, { opacity: 1 }], { duration: 320, easing: "ease-out" }));
+      flip(bar, first, bar.getBoundingClientRect(), 320);
+    };
+    const minimize = collapse;
+    // Bar -> dialog: the same move in reverse.
+    const expand = () => {
+      if (bar.hidden) return;
+      const first = bar.getBoundingClientRect();
+      bar.hidden = true;
+      document.documentElement.classList.remove("has-songbar");
+      dlg.hidden = false;
+      if (typeof dlg.showModal === "function") dlg.showModal();
+      else { dlg.setAttribute("open", ""); dlg.classList.add("is-fallback"); }
+      dlg.focus({ preventScroll: true });
+      if (!dlg.animate) return;
+      if (reduce()) { dlg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: "ease-out" }); return; }
+      flip(dlg, first, dlg.getBoundingClientRect(), 320);
+      try { dlg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: "ease-out", pseudoElement: "::backdrop" }); } catch (e) {}
+    };
+    // ×, Esc or a click outside: before Play it leaves the song; after Play it goes back to the bar.
+    const dismiss = () => {
+      if (minimized) return collapse();
+      closeDialog(); audio.pause(); toHome();
     };
     const stop = () => {
       audio.pause();
@@ -403,10 +429,12 @@
       });
     });
     // Closing before Play: just the normal site, no player.
+    dlg.addEventListener("cancel", (e) => { e.preventDefault(); dismiss(); }); // Esc
     dlg.addEventListener("close", () => { if (!minimized) { audio.pause(); dlg.hidden = true; toHome(); } });
-    dlg.addEventListener("click", (e) => { if (e.target === dlg) closeDialog(); });
-    dlg.querySelector(".songgate__close").addEventListener("click", () => { closeDialog(); if (!minimized) { audio.pause(); toHome(); } });
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && dlg.classList.contains("is-fallback")) { closeDialog(); toHome(); } });
+    dlg.addEventListener("click", (e) => { if (e.target === dlg) dismiss(); });
+    dlg.querySelector(".songgate__close").addEventListener("click", dismiss);
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && dlg.classList.contains("is-fallback")) dismiss(); });
+    bar.querySelector(".songbar__open").addEventListener("click", expand);
     bar.querySelector(".songbar__close").addEventListener("click", stop);
 
     dlg.hidden = false;
