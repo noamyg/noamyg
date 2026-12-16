@@ -37,6 +37,11 @@ Resources:
           - ServerSideEncryptionByDefault:
               SSEAlgorithm: AES256
 
+  # Access logs go to bucket noamyg-logs-<account> (eu-north-1). It is created outside this
+  # stack (CloudFormation's S3 calls failed with our sign-in) with: public access blocked,
+  # SSE-S3, ACLs enabled (BucketOwnerPreferred) plus FULL_CONTROL for CloudFront's log
+  # delivery account, and a 365-day expiry. See infra/README.md.
+
   SiteOAC:
     Type: AWS::CloudFront::OriginAccessControl
     DeletionPolicy: Retain
@@ -61,6 +66,10 @@ Resources:
         HttpVersion: http2and3
         IPV6Enabled: true
         PriceClass: PriceClass_All
+        Logging:
+          Bucket: !Sub noamyg-logs-${AWS::AccountId}.s3.amazonaws.com
+          Prefix: cloudfront/
+          IncludeCookies: false
         Origins:
           - Id: site-s3
             DomainName: !GetAtt SiteBucket.RegionalDomainName
@@ -150,5 +159,7 @@ Outputs:
     Value: !Ref SiteDistribution
   DistributionDomain:
     Value: !GetAtt SiteDistribution.DomainName
+  LogsBucketName:
+    Value: !Sub noamyg-logs-${AWS::AccountId}
   DeployRoleArn:
     Value: !GetAtt DeployRole.Arn

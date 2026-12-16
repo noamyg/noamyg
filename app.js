@@ -266,3 +266,102 @@
 
   update();
 })();
+
+/* Job songs: a link like /s/<slug> opens the site with a small player on top.
+   Metadata comes from the page (built by tools/build_song_pages.py) or /songs/<slug>.json.
+   Each open and each Play is logged by requesting /e/p.gif (CloudFront access logs). */
+(() => {
+  const m = location.pathname.match(/^\/s\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/);
+  const dlg = document.getElementById("songgate");
+  if (!m || !dlg) return;
+  const slug = m[1];
+  const mp3 = `/songs/${slug}.mp3`;
+  const ping = (e) => {
+    const u = `/e/p.gif?e=${e}&s=${slug}&r=${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    try { fetch(u, { cache: "no-store", keepalive: true, credentials: "omit" }).catch(() => { new Image().src = u; }); }
+    catch (err) { new Image().src = u; }
+  };
+  const embedded = () => {
+    const el = document.getElementById("song-meta");
+    try { return el ? JSON.parse(el.textContent) : null; } catch (e) { return null; }
+  };
+  const load = () => {
+    const meta = embedded();
+    if (meta) return Promise.resolve(meta);
+    // Not a built song page (e.g. a song newer than the page): look the song up directly.
+    return fetch(`/songs/${slug}.json`, { cache: "no-cache" })
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null)
+      .then((j) => j || fetch(mp3, { method: "HEAD" }).then((r) => (r.ok ? {} : null)).catch(() => null));
+  };
+  const fmt = (t) => {
+    if (!isFinite(t) || t < 0) return "";
+    const s = Math.floor(t);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  };
+  load().then((meta) => {
+    if (!meta) return; // unknown song: just the normal site
+    const lang = typeof meta.lang === "string" ? meta.lang : "en";
+    const dir = meta.dir === "rtl" || meta.dir === "ltr" ? meta.dir : (/^(he|iw|ar|fa|ur|yi)\b/i.test(lang) ? "rtl" : "ltr");
+    const title = (typeof meta.title === "string" && meta.title.trim()) || "A song for you";
+    const h = dlg.querySelector(".songgate__title");
+    h.textContent = title; h.lang = lang;
+    dlg.dir = dir;
+    const audio = dlg.querySelector("audio");
+    const play = dlg.querySelector(".songgate__play");
+    const bar = dlg.querySelector(".songgate__bar");
+    const fill = bar.querySelector("span");
+    const cur = dlg.querySelector("[data-cur]");
+    const dur = dlg.querySelector("[data-dur]");
+    audio.src = mp3;
+    const sync = () => {
+      const p = audio.duration ? (audio.currentTime / audio.duration) * 100 : 0;
+      fill.style.width = `${p}%`;
+      bar.setAttribute("aria-valuenow", String(Math.round(p)));
+      cur.textContent = fmt(audio.currentTime) || "0:00";
+      dur.textContent = fmt(audio.duration);
+    };
+    ["timeupdate", "loadedmetadata", "durationchange", "seeked"].forEach((ev) => audio.addEventListener(ev, sync));
+    audio.addEventListener("play", () => { dlg.classList.add("is-playing"); play.setAttribute("aria-label", "Pause"); });
+    audio.addEventListener("pause", () => { dlg.classList.remove("is-playing"); play.setAttribute("aria-label", "Play"); });
+    audio.addEventListener("ended", () => { audio.currentTime = 0; sync(); });
+    play.addEventListener("click", () => {
+      if (audio.paused) { ping("play"); const p = audio.play(); if (p && p.catch) p.catch(() => {}); }
+      else audio.pause();
+    });
+    const seekTo = (x) => {
+      const r = bar.getBoundingClientRect();
+      let f = (x - r.left) / r.width;
+      if (dir === "rtl" && getComputedStyle(bar).direction === "rtl") f = 1 - f;
+      f = Math.min(1, Math.max(0, f));
+      if (audio.duration) audio.currentTime = f * audio.duration;
+    };
+    bar.addEventListener("pointerdown", (e) => { if (!audio.duration) return; seekTo(e.clientX); });
+    bar.addEventListener("keydown", (e) => {
+      if (!audio.duration) return;
+      if (e.key === "ArrowRight") audio.currentTime = Math.min(audio.duration, audio.currentTime + 5);
+      else if (e.key === "ArrowLeft") audio.currentTime = Math.max(0, audio.currentTime - 5);
+    });
+    // After closing, the visitor is simply on the home page.
+    const cleanup = () => {
+      audio.pause();
+      dlg.classList.remove("is-fallback");
+      dlg.hidden = true;
+      try { history.replaceState(null, "", "/"); } catch (e) {}
+      document.title = "Noam Gherson";
+    };
+    const close = () => {
+      if (typeof dlg.close === "function" && dlg.open) dlg.close(); // fires "close" -> cleanup
+      else { dlg.removeAttribute("open"); cleanup(); }
+    };
+    dlg.addEventListener("close", cleanup);
+    dlg.addEventListener("click", (e) => { if (e.target === dlg) close(); });
+    dlg.querySelector(".songgate__close").addEventListener("click", close);
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && dlg.classList.contains("is-fallback")) close(); });
+    dlg.hidden = false;
+    if (typeof dlg.showModal === "function") dlg.showModal();
+    else { dlg.setAttribute("open", ""); dlg.classList.add("is-fallback"); }
+    play.focus({ preventScroll: true });
+    ping("open");
+  });
+})();

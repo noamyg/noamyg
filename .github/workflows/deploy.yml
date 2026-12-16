@@ -30,17 +30,36 @@ jobs:
           role-to-assume: ${{ env.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
+      - name: Check job songs and build their landing pages
+        # Fails the deploy if a song breaks the rules in songs/README.md.
+        run: python3 tools/build_song_pages.py --out _songpages
+
       - name: Sync site to S3
         run: |
           # Same caching as GitHub Pages had (10 minutes); every deploy also clears CloudFront.
+          # Songs, song pages and the beacon have their own steps below.
           aws s3 sync . "s3://$S3_BUCKET" --delete \
-            --exclude ".git/*" --exclude ".github/*" --exclude "CNAME" --exclude ".nojekyll" \
-            --exclude "README*" --exclude "ops/*" --exclude "infra/*" \
+            --exclude ".git/*" --exclude ".github/*" --exclude "CNAME" --exclude ".nojekyll" --exclude ".gitignore" \
+            --exclude "README*" --exclude "ops/*" --exclude "infra/*" --exclude "tools/*" \
+            --exclude "songs/*" --exclude "s/*" --exclude "e/*" --exclude "_songpages/*" \
             --cache-control "public, max-age=600"
           # Make sure the font has the right type (some tools guess it wrong).
           aws s3 cp "s3://$S3_BUCKET/assets/fonts/" "s3://$S3_BUCKET/assets/fonts/" --recursive \
             --exclude "*" --include "*.woff2" --content-type font/woff2 \
             --cache-control "public, max-age=600" --metadata-directive REPLACE
+
+      - name: Sync job songs
+        run: |
+          # MP3s never change under the same name (new song = new slug), so browsers may keep them for a year.
+          aws s3 sync songs/ "s3://$S3_BUCKET/songs/" --delete --exclude "*" --include "*.mp3" \
+            --content-type audio/mpeg --cache-control "public, max-age=31536000, immutable"
+          aws s3 sync songs/ "s3://$S3_BUCKET/songs/" --delete --exclude "*" --include "*.json" \
+            --content-type "application/json; charset=utf-8" --cache-control "public, max-age=600"
+          # Landing pages /s/<slug> (no file extension, so the type must be set).
+          aws s3 sync _songpages/s/ "s3://$S3_BUCKET/s/" --delete \
+            --content-type "text/html; charset=utf-8" --cache-control "public, max-age=600"
+          # Open/Play beacon: never cached by the browser, so every request reaches the access log.
+          aws s3 cp e/p.gif "s3://$S3_BUCKET/e/p.gif" --content-type image/gif --cache-control "no-store, max-age=0"
 
       - name: Clear CloudFront cache
         run: |

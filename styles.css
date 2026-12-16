@@ -442,3 +442,25 @@ a { color: inherit; }
 
 /* No lonely last word on short paragraphs and list items. */
 p, li, dd, figcaption { text-wrap: pretty; }
+
+/* Job songs: /s/<slug> opens this player over the normal page. */
+.songgate { width: min(26rem, calc(100vw - 2rem)); padding: 0; border: 1px solid var(--line); background: var(--bg-2); color: var(--ink); }
+.songgate[open] { display: block; }
+.songgate::backdrop { background: rgb(5 6 6 / 0.72); backdrop-filter: blur(3px); }
+.songgate.is-fallback { position: fixed; inset: 0; margin: auto; height: fit-content; z-index: 90; box-shadow: 0 0 0 100vmax rgb(5 6 6 / 0.72); }
+.songgate__box { padding: clamp(1.5rem, 5vw, 2.25rem); }
+.songgate__title { margin: 0 0 1.75rem; font-stretch: 112%; font-weight: 700; font-size: clamp(1.4rem, 4.5vw, 1.75rem); line-height: 1.2; overflow-wrap: anywhere; }
+.songgate__player { display: flex; align-items: center; gap: 1.25rem; }
+.songgate__play { flex: none; display: grid; place-items: center; width: 4.5rem; height: 4.5rem; padding: 0; border: 0; border-radius: 50%; background: var(--accent); color: var(--carbon); cursor: pointer; touch-action: manipulation; }
+.songgate__play:hover { background: #b3e2d1; }
+.songgate__icon { width: 2rem; height: 2rem; }
+.songgate__icon--pause, .songgate.is-playing .songgate__icon--play { display: none; }
+.songgate.is-playing .songgate__icon--pause { display: block; }
+.songgate__track { flex: 1; min-width: 0; }
+.songgate__bar { position: relative; height: 6px; background: var(--line); cursor: pointer; touch-action: none; }
+.songgate__bar::before { content: ""; position: absolute; inset: -12px 0; }
+.songgate__bar span { display: block; height: 100%; width: 0; background: var(--accent); }
+.songgate__time { display: flex; justify-content: space-between; margin: 0.6rem 0 0; color: var(--ink-soft); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.songgate__time span { direction: ltr; unicode-bidi: isolate; }
+.songgate__close { margin-top: 1.75rem; min-height: 44px; padding: 0 1.25rem; border: 1px solid var(--line); background: transparent; color: var(--ink-soft); font: 600 0.98rem/1 var(--body); cursor: pointer; }
+.songgate__close:hover { color: var(--ink); border-color: var(--ink-soft); }
