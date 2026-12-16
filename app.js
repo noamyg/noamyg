@@ -349,7 +349,7 @@
       dlg.classList.remove("is-fallback");
       dlg.hidden = true;
     };
-    let minimized = false; // true once the song has been started (the bar exists from then on)
+    let minimized = false; // true once the dialog has been minimized (the bar exists from then on)
     const box = dlg.querySelector(".songgate__box");
     const flip = (el, first, last, ms) => {
       el.style.transformOrigin = "top left";
@@ -392,11 +392,8 @@
       flip(dlg, first, dlg.getBoundingClientRect(), 320);
       try { dlg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: "ease-out", pseudoElement: "::backdrop" }); } catch (e) {}
     };
-    // ×, Esc or a click outside: before Play it leaves the song; after Play it goes back to the bar.
-    const dismiss = () => {
-      if (minimized) return collapse();
-      closeDialog(); audio.pause(); toHome();
-    };
+    // Minimize, Esc or a click outside: always back to the bar (paused if Play wasn't clicked yet). The bar's × closes it.
+    const dismiss = collapse;
     const stop = () => {
       audio.pause();
       const done = () => { bar.hidden = true; document.documentElement.classList.remove("has-songbar"); };
@@ -428,7 +425,7 @@
         if (e.key === "ArrowRight" || e.key === "ArrowLeft") audio.currentTime = Math.min(audio.duration, Math.max(0, audio.currentTime + (fwd ? 5 : -5)));
       });
     });
-    // Closing before Play: just the normal site, no player.
+    // The dialog never closes on its own; it always minimizes to the bar.
     dlg.addEventListener("cancel", (e) => { e.preventDefault(); dismiss(); }); // Esc
     dlg.addEventListener("close", () => { if (!minimized) { audio.pause(); dlg.hidden = true; toHome(); } });
     dlg.addEventListener("click", (e) => { if (e.target === dlg) dismiss(); });
