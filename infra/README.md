@@ -26,9 +26,12 @@ git clone --depth 1 https://github.com/noamyg/noamyg && cd noamyg/infra
 
 
 ## Job songs and access logs
-- Songs live in `songs/` (rules in `songs/README.md`); `tools/build_song_pages.py` builds `/s/<slug>` pages in the deploy workflow.
+- Job songs and email assets are NOT in git: they live only in the site bucket (see `tools/SONGS.md`).
+  The deploy sync excludes `songs/*`, `s/*`, `email/*`, `assets/email/*`, so it never deletes them.
 - CloudFront access logs: bucket `noamyg-logs-874285848382`, prefix `cloudfront/`, kept 365 days.
   The bucket and the distribution's logging setting were made with direct API calls (CloudFormation
   could not create/update S3 and CloudFront with the available sign-in); `site.yaml` already describes
   the logging setting, so the next CloudFormation deploy of `noamyg-site` is a no-op for it.
 - Stats: `tools/song-stats.sh` (needs read access to the logs bucket, e.g. CloudShell).
+- The `job-songs` inline policy on role `claude-box-instance` (in `claude-box.yaml`) was applied directly with
+  IAM (CloudFormation's forwarded credentials failed on Dec 16). The template matches it.

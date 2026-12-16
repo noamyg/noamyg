@@ -113,6 +113,32 @@ Resources:
               - Effect: Allow
                 Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
                 Resource: !Sub ${IoBucket.Arn}/*
+        - PolicyName: job-songs
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: PublishSongsOnly
+                Effect: Allow
+                Action: [s3:PutObject, s3:GetObject, s3:DeleteObject]
+                Resource:
+                  - !Sub arn:aws:s3:::noamyg-site-${AWS::AccountId}/songs/*
+                  - !Sub arn:aws:s3:::noamyg-site-${AWS::AccountId}/s/*
+              - Sid: SeeSongs
+                Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub arn:aws:s3:::noamyg-site-${AWS::AccountId}
+                Condition:
+                  StringLike: { s3:prefix: ["songs/*", "s/*"] }
+              - Sid: RefreshRemovedSongs
+                Effect: Allow
+                Action: cloudfront:CreateInvalidation
+                Resource: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/E3G0L0QCPDXSNO
+              - Sid: ReadAccessLogsForStats
+                Effect: Allow
+                Action: [s3:GetObject, s3:ListBucket]
+                Resource:
+                  - !Sub arn:aws:s3:::noamyg-logs-${AWS::AccountId}
+                  - !Sub arn:aws:s3:::noamyg-logs-${AWS::AccountId}/cloudfront/*
   BoxProfile:
     Type: AWS::IAM::InstanceProfile
     Properties:
