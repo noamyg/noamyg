@@ -15,8 +15,9 @@ all `s/<slug>` pages from the new `index.html` (`tools/build_song_pages.py`) and
 Links: `https://www.noamyg.com/s/<slug>` (send this) and `https://www.noamyg.com/songs/<slug>.mp3`.
 Always `www.`: the bare noamyg.com forwarder drops the path.
 
-Metadata keys: `title` (≤120), `lang` (BCP-47, default `en`), `dir` (`ltr`/`rtl`, default `rtl` for
-he/ar/fa/ur/yi), `description` (≤200). Rules: slug = lowercase a-z, 0-9, single hyphens, ≤80 chars, no
+Metadata keys: `title` (≤120), `lang` (BCP-47, the language of the *title*, default `en`), `description` (≤200).
+`dir` is accepted but ignored: the player reads right-to-left only when the title starts with Hebrew/Arabic
+letters, so an English title on a Hebrew song stays left-to-right. Rules: slug = lowercase a-z, 0-9, single hyphens, ≤80 chars, no
 personal data; MP3 ≤15 MB; never reuse a slug.
 
 Stats: `song-stats` on claude-box, or `tools/song-stats.sh` in CloudShell.

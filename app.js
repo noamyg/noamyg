@@ -305,9 +305,14 @@
 
   load().then((meta) => {
     if (!meta) return; // unknown song: just the normal site
-    const lang = typeof meta.lang === "string" ? meta.lang : "en";
-    const dir = meta.dir === "rtl" || meta.dir === "ltr" ? meta.dir : (/^(he|iw|ar|fa|ur|yi)\b/i.test(lang) ? "rtl" : "ltr");
     const title = (typeof meta.title === "string" && meta.title.trim()) || "A song for you";
+    // Direction comes from the title itself (its first letter), not from the song's language:
+    // a Hebrew song can have an English title, and the player must read the way the title does.
+    const rtl = /^[^A-Za-z\u00C0-\u024F\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]*[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(title);
+    const dir = rtl ? "rtl" : "ltr";
+    const metaLang = typeof meta.lang === "string" ? meta.lang : "";
+    const langRtl = /^(he|iw|ar|fa|ur|yi)\b/i.test(metaLang);
+    const lang = metaLang && langRtl === rtl ? metaLang : (rtl ? "he" : "en");
     [dlg.querySelector(".songgate__title"), bar.querySelector(".songbar__title")].forEach((h) => { h.textContent = title; h.lang = lang; });
     dlg.dir = dir; bar.dir = dir;
     bar.querySelector(".songbar__open").setAttribute("aria-label", `Open the player: ${title}`);
