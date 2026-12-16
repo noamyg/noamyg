@@ -1,0 +1,35 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Email Noam when the noamyg project's (account 874285848382) spend this month
+  passes the limit. AWS Budgets is only available to CloudFormation in us-east-1:
+  deploy this as stack "noamyg-budget" in us-east-1.
+
+Parameters:
+  AlertEmail:
+    Type: String
+    Default: noamyg@gmail.com
+  MonthlyLimitUsd:
+    Type: Number
+    Default: 10
+
+Resources:
+  MonthlyBudget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: noamyg-monthly
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: { Amount: !Ref MonthlyLimitUsd, Unit: USD }
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - { SubscriptionType: EMAIL, Address: !Ref AlertEmail }
+
+Outputs:
+  BudgetName:
+    Value: !Ref MonthlyBudget

@@ -1,0 +1,50 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Stop claude-box every night at 02:00 Israel time (if it is running).
+  Deploy in eu-north-1, account 874285848382, stack name "noamyg-guards".
+
+Parameters:
+  InstanceId:
+    Type: String
+    Default: i-0db1f90d54a782975
+
+Resources:
+  NightlyStopRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: claude-box-nightly-stop
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: scheduler.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: { aws:SourceAccount: !Ref AWS::AccountId }
+      Policies:
+        - PolicyName: stop-claude-box
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ec2:StopInstances
+                Resource: !Sub arn:aws:ec2:${AWS::Region}:${AWS::AccountId}:instance/${InstanceId}
+
+  NightlyStop:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: claude-box-stop-2am
+      Description: Stop claude-box at 02:00 Israel time. Stopping an already-stopped machine does nothing.
+      ScheduleExpression: cron(0 2 * * ? *)
+      ScheduleExpressionTimezone: Asia/Jerusalem
+      FlexibleTimeWindow: { Mode: "OFF" }
+      State: ENABLED
+      Target:
+        Arn: arn:aws:scheduler:::aws-sdk:ec2:stopInstances
+        RoleArn: !GetAtt NightlyStopRole.Arn
+        Input: !Sub '{"InstanceIds":["${InstanceId}"]}'
+        RetryPolicy: { MaximumRetryAttempts: 3, MaximumEventAgeInSeconds: 3600 }
+
+Outputs:
+  ScheduleName:
+    Value: !Ref NightlyStop
