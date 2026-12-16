@@ -26,7 +26,7 @@
 <link rel="preload" as="image" href="/assets/film/poster.webp?v=2" media="(min-width: 861px)">
 <link rel="preload" as="image" href="/assets/film/poster-mobile.webp?v=2" media="(max-width: 860px)">
 <link rel="preload" href="/assets/fonts/archivo-wdth.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/styles.css?v=20261216b">
+<link rel="stylesheet" href="/styles.css?v=20261216c">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Person","name":"Noam Gherson","jobTitle":"Tech Lead · AI-Focused Fullstack Engineer","url":"https://www.noamyg.com","sameAs":["https://www.linkedin.com/in/noamyg/","https://github.com/noamyg"],"address":{"@type":"PostalAddress","addressLocality":"Tel Mond","addressCountry":"IL"}}</script>
 </head>
 <body>
@@ -281,8 +281,11 @@
     </div>
   </form>
 </dialog>
-<dialog class="songgate" id="songgate" aria-labelledby="songgate-title" hidden>
+<dialog class="songgate" id="songgate" aria-labelledby="songgate-title" tabindex="-1" hidden>
   <div class="songgate__box">
+    <button class="songgate__close" type="button" aria-label="Close">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6L19 6.4 17.6 5 12 10.6z" fill="currentColor"/></svg>
+    </button>
     <h2 class="songgate__title" id="songgate-title"></h2>
     <div class="songgate__player">
       <button class="songgate__play" type="button" aria-label="Play">
@@ -294,7 +297,6 @@
         <p class="songgate__time" aria-live="off"><span data-cur>0:00</span><span data-dur></span></p>
       </div>
     </div>
-    <button class="songgate__close" type="button">Close</button>
   </div>
 </dialog>
 <div class="songbar" id="songbar" role="region" aria-label="Song player" hidden>
@@ -314,6 +316,6 @@
 <audio id="songaudio" preload="none"></audio>
 <button class="askpill" type="button" data-askai aria-label="Ask my AI about Noam" hidden><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 1.5l1.6 4.4 4.4 1.6-4.4 1.6L8 13.5 6.4 9.1 2 7.5l4.4-1.6z" fill="currentColor"/></svg><span>Ask my AI</span></button>
 <script src="/vendor/lenis-1.3.26.min.js" defer></script>
-<script src="/app.js?v=20261216b" defer></script>
+<script src="/app.js?v=20261216c" defer></script>
 </body>
 </html>

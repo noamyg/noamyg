@@ -448,11 +448,15 @@ p, li, dd, figcaption { text-wrap: pretty; }
 .songgate[open] { display: block; }
 .songgate::backdrop { background: rgb(5 6 6 / 0.72); backdrop-filter: blur(3px); }
 .songgate.is-fallback { position: fixed; inset: 0; margin: auto; height: fit-content; z-index: 90; box-shadow: 0 0 0 100vmax rgb(5 6 6 / 0.72); }
-.songgate__box { padding: clamp(1.5rem, 5vw, 2.25rem); }
-.songgate__title { margin: 0 0 1.75rem; font-stretch: 112%; font-weight: 700; font-size: clamp(1.4rem, 4.5vw, 1.75rem); line-height: 1.2; overflow-wrap: anywhere; }
+.songgate:focus { outline: none; }
+.songgate__box { position: relative; padding: clamp(1.5rem, 5vw, 2.25rem); }
+.songgate__title { margin: 0 0 1.5rem; padding-inline-end: 2.25rem; font-stretch: 112%; font-weight: 700; font-size: clamp(1.4rem, 4.5vw, 1.75rem); line-height: 1.2; overflow-wrap: anywhere; }
 .songgate__player { display: flex; align-items: center; gap: 1.25rem; }
-.songgate__play { flex: none; display: grid; place-items: center; width: 4.5rem; height: 4.5rem; padding: 0; border: 0; border-radius: 50%; background: var(--accent); color: var(--carbon); cursor: pointer; touch-action: manipulation; }
-.songgate__play:hover { background: #b3e2d1; }
+/* Play/pause: just the icon, no button shape. */
+.songgate__play { flex: none; display: grid; place-items: center; width: 3.5rem; height: 3.5rem; margin-inline-start: -0.6rem; padding: 0; border: 0; background: transparent; color: var(--accent); cursor: pointer; touch-action: manipulation; transition: color 0.15s, transform 0.1s; }
+.songgate__play:hover { color: #b3e2d1; }
+.songgate__play:active { transform: scale(0.94); }
+.songgate__play .songgate__icon { width: 3rem; height: 3rem; }
 .songgate__icon { width: 2rem; height: 2rem; }
 .songgate__icon--pause, .is-playing .songgate__icon--play { display: none; }
 .is-playing .songgate__icon--pause { display: block; }
@@ -462,8 +466,9 @@ p, li, dd, figcaption { text-wrap: pretty; }
 .songgate__bar span { display: block; height: 100%; width: 0; background: var(--accent); }
 .songgate__time { display: flex; justify-content: space-between; margin: 0.6rem 0 0; color: var(--ink-soft); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
 .songgate__time span { direction: ltr; unicode-bidi: isolate; }
-.songgate__close { margin-top: 1.75rem; min-height: 44px; padding: 0 1.25rem; border: 1px solid var(--line); background: transparent; color: var(--ink-soft); font: 600 0.98rem/1 var(--body); cursor: pointer; }
-.songgate__close:hover { color: var(--ink); border-color: var(--ink-soft); }
+.songgate__close { position: absolute; top: 0.5rem; inset-inline-end: 0.5rem; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: var(--ink-soft); cursor: pointer; }
+.songgate__close:hover { color: var(--ink); }
+.songgate__close svg { width: 1.25rem; height: 1.25rem; }
 
 /* After Play the dialog shrinks into this bar so the visitor can browse while it plays. */
 .songbar {
@@ -473,9 +478,10 @@ p, li, dd, figcaption { text-wrap: pretty; }
   box-shadow: 0 12px 32px rgb(0 0 0 / 0.5); transform-origin: top left; will-change: transform;
 }
 .songbar[hidden] { display: none; }
-.songbar__play { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: 50%; background: var(--accent); color: var(--carbon); cursor: pointer; touch-action: manipulation; }
-.songbar__play:hover { background: #b3e2d1; }
-.songbar__play .songgate__icon { width: 1.35rem; height: 1.35rem; }
+.songbar__play { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; background: transparent; color: var(--accent); cursor: pointer; touch-action: manipulation; transition: color 0.15s, transform 0.1s; }
+.songbar__play:hover { color: #b3e2d1; }
+.songbar__play:active { transform: scale(0.94); }
+.songbar__play .songgate__icon { width: 2rem; height: 2rem; }
 .songbar__text { min-width: 0; }
 .songbar__title { margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; font-size: 0.95rem; line-height: 1.3; }
 .songbar__time { margin: 0.15rem 0 0; color: var(--ink-soft); font-size: 0.82rem; font-variant-numeric: tabular-nums; direction: ltr; text-align: left; }

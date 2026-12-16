@@ -412,7 +412,7 @@
     dlg.hidden = false;
     if (typeof dlg.showModal === "function") dlg.showModal();
     else { dlg.setAttribute("open", ""); dlg.classList.add("is-fallback"); }
-    views[0].play.focus({ preventScroll: true });
+    dlg.focus({ preventScroll: true }); // no focus ring on open; Tab reaches Play and ×
     ping("open");
   });
 })();
