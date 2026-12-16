@@ -75,7 +75,7 @@ def main():
         if a.raw:
             url = path + ("" if query == "-" else "?" + query)
             raw.append((f"{date} {time}", url, status, unquote(r.get("cs(Referer)", "-")), ua))
-        if not kind or not status.startswith(("2", "3")) and kind != "previews":
+        if not kind or not status.startswith(("2", "3")):  # ignore unknown slugs (404) and errors
             continue
         k = (slug, date) if a.daily else (slug,)
         st = stats[k]
