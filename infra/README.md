@@ -24,7 +24,3 @@ git clone --depth 1 https://github.com/noamyg/noamyg && cd noamyg/infra
 - Backstop: a CloudWatch alarm stops it after 30 min under 2% CPU.
 - Rotate the key: delete the parameter, delete the old key of `claude-box-operator`, rerun `deploy-claude-box.sh`.
 
-## Known drift (Dec 2026)
-- claude-box was resized outside CloudFormation to **m7i-flex.large** (the stack parameter still says t3.micro).
-  Do not redeploy `claude-box.yaml` until the template is brought in line: changing the type or the
-  CreditSpecification through CloudFormation can replace the machine and wipe its setup.

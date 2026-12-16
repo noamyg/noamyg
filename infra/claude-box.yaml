@@ -8,10 +8,13 @@ Description: >
 Parameters:
   InstanceType:
     Type: String
-    Default: t3.micro
+    Default: m7i-flex.large   # resized from t3.micro on Dec 15 2026
   AmiId:
-    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
-    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+    # Pinned to the image the machine was built from. Do NOT point this at the
+    # "latest Amazon Linux" SSM parameter: every new AWS release would make
+    # CloudFormation REPLACE the machine and wipe its setup.
+    Type: AWS::EC2::Image::Id
+    Default: ami-0f53bc3455039192a
   IdleSeconds:
     Type: Number
     Default: 300
@@ -125,7 +128,7 @@ Resources:
       SecurityGroupIds: [!Ref NoInbound]
       IamInstanceProfile: !Ref BoxProfile
       InstanceInitiatedShutdownBehavior: stop   # powering off from inside = stopped, not deleted
-      CreditSpecification: { CPUCredits: standard }  # no surprise "unlimited" CPU charges
+      CreditSpecification: { CPUCredits: standard }  # only matters on T-family sizes (no "unlimited" CPU charges); ignored by m7i-flex
       MetadataOptions: { HttpTokens: required, HttpEndpoint: enabled }
       BlockDeviceMappings:
         - DeviceName: /dev/xvda
